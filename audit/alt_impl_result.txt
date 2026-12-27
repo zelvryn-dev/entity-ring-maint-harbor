@@ -1,0 +1,35 @@
+ Container ch17138-db-1 Running 
+ Container ch17138-db-1 Waiting 
+ Container ch17138-db-1 Healthy 
+ Container ch17138-grader-run-f121bb83abd6 Creating 
+ Container ch17138-grader-run-f121bb83abd6 Created 
+patching file environment/alembic/versions/0002_wave_indexes.py
+patching file environment/app/audit_vault.py
+patching file environment/app/feature_store.py
+patching file environment/app/graph_engine.py
+patching file environment/app/shadow_eval.py
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-8.3.4, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: /tmp/pytest_cache
+rootdir: /tests
+plugins: anyio-4.16.0
+collecting ... collected 9 items
+
+../tests/test_outputs.py::test_m1_seed_reproducibility_and_volume PASSED [ 11%]
+../tests/test_outputs.py::test_m1_v1_decide_contract_and_parity PASSED   [ 22%]
+../tests/test_outputs.py::test_m2_ring_scoring_cyclic_and_multihop PASSED [ 33%]
+../tests/test_outputs.py::test_m2_ring_scoring_acyclic_chain_and_depth_bound PASSED [ 44%]
+../tests/test_outputs.py::test_m3_shadow_isolation_and_ab_drift_diffing PASSED [ 55%]
+../tests/test_outputs.py::test_m3_dst_spring_forward_23h_and_1h_window PASSED [ 66%]
+../tests/test_outputs.py::test_m3_dst_fall_back_25h_and_fold_disambiguation PASSED [ 77%]
+../tests/test_outputs.py::test_m4_dek_encryption_decryption_and_gdpr_erasure PASSED [ 88%]
+../tests/test_outputs.py::test_m4_audit_chain_tamper_and_pii_rejection PASSED [100%]
+
+=============================== warnings summary ===============================
+../usr/local/lib/python3.12/site-packages/starlette/testclient.py:40
+  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 9 passed, 1 warning in 12.57s =========================

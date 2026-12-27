@@ -1,0 +1,13 @@
+# Exact pinned requirements lock for offline wheelhouse generation in Docker stage 1
+fastapi==0.115.6  # SPDX: MIT
+uvicorn==0.32.1  # SPDX: BSD-3-Clause
+pydantic==2.10.3  # SPDX: MIT
+sqlalchemy==2.0.36  # SPDX: MIT
+alembic==1.14.0  # SPDX: MIT
+psycopg==3.2.3  # SPDX: LGPL-3.0-only
+cryptography==43.0.3  # SPDX: Apache-2.0
+tzdata==2024.2  # SPDX: Apache-2.0
+pyyaml==6.0.2  # SPDX: MIT
+httpx==0.28.1  # SPDX: BSD-3-Clause
+pytest==8.3.4  # SPDX: MIT
+ruff==0.8.4  # SPDX: MIT

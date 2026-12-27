@@ -1,0 +1,229 @@
+{
+  "summary": {
+    "total_mutants": 24,
+    "killed": 24,
+    "survived": 0,
+    "kill_rate": 1.0,
+    "elapsed_seconds": 112.648,
+    "target_kill_rate": 0.9,
+    "passed_threshold": true
+  },
+  "mutants": [
+    {
+      "mutant_id": "M01_ring_depth_off_by_one",
+      "wave": "wave1",
+      "file": "app/graph_engine.py",
+      "description": "Truncates traversal 1 hop too early",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.46
+    },
+    {
+      "mutant_id": "M02_ring_drop_cycle_bonus",
+      "wave": "wave1",
+      "file": "app/graph_engine.py",
+      "description": "Drops +15.00 cycle risk bonus",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 3.245
+    },
+    {
+      "mutant_id": "M03_ring_disable_cycle_flag",
+      "wave": "wave1",
+      "file": "app/graph_engine.py",
+      "description": "Always reports cycle_detected=False",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.158
+    },
+    {
+      "mutant_id": "M04_ring_halve_member_weight",
+      "wave": "wave1",
+      "file": "app/graph_engine.py",
+      "description": "Halves per-member ring weight",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.693
+    },
+    {
+      "mutant_id": "M05_ring_zero_dim_weight",
+      "wave": "wave1",
+      "file": "app/graph_engine.py",
+      "description": "Ignores shared dimension count",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 5.072
+    },
+    {
+      "mutant_id": "M06_ring_zero_hop_weight",
+      "wave": "wave1",
+      "file": "app/graph_engine.py",
+      "description": "Ignores hop depth weight",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 5.076
+    },
+    {
+      "mutant_id": "M07_shadow_eval_disabled_rules",
+      "wave": "wave2",
+      "file": "app/shadow_eval.py",
+      "description": "Evaluates disabled shadow rules",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.927
+    },
+    {
+      "mutant_id": "M08_shadow_clear_drift_flag",
+      "wave": "wave2",
+      "file": "app/shadow_eval.py",
+      "description": "Never sets drift_flag=True on verdict divergence",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.286
+    },
+    {
+      "mutant_id": "M09_shadow_bypass_ring_gate",
+      "wave": "wave2",
+      "file": "app/shadow_eval.py",
+      "description": "Bypasses min_ring_score shadow rule threshold",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.217
+    },
+    {
+      "mutant_id": "M10_shadow_bypass_amount_gate",
+      "wave": "wave2",
+      "file": "app/shadow_eval.py",
+      "description": "Bypasses min_amount_minor threshold",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.229
+    },
+    {
+      "mutant_id": "M11_shadow_zero_ring_coef",
+      "wave": "wave2",
+      "file": "app/shadow_eval.py",
+      "description": "Drops ring_score contribution from shadow score",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.401
+    },
+    {
+      "mutant_id": "M12_shadow_bypass_vel_gate",
+      "wave": "wave2",
+      "file": "app/shadow_eval.py",
+      "description": "Bypasses min_vel_1h threshold",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.841
+    },
+    {
+      "mutant_id": "M13_dst_ignore_fold",
+      "wave": "wave3",
+      "file": "app/feature_store.py",
+      "description": "Ignores fold=1 during fall-back ambiguous hour",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 6.14
+    },
+    {
+      "mutant_id": "M14_dst_wrong_1h_span",
+      "wave": "wave3",
+      "file": "app/feature_store.py",
+      "description": "Uses 30m instead of 60m elapsed sliding window",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 5.094
+    },
+    {
+      "mutant_id": "M15_dst_wrong_24h_span",
+      "wave": "wave3",
+      "file": "app/feature_store.py",
+      "description": "Uses 12h instead of 24h elapsed sliding window",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.698
+    },
+    {
+      "mutant_id": "M16_dst_hardcode_24h_day",
+      "wave": "wave3",
+      "file": "app/feature_store.py",
+      "description": "Assumes every NY calendar day has 24 hours",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.08
+    },
+    {
+      "mutant_id": "M17_dst_future_leak_1h",
+      "wave": "wave3",
+      "file": "app/feature_store.py",
+      "description": "Leaks future events past as_of_utc into 1h window",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 3.861
+    },
+    {
+      "mutant_id": "M18_dst_wrong_local_day_count",
+      "wave": "wave3",
+      "file": "app/feature_store.py",
+      "description": "Breaks NY local calendar-day upper boundary check",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 3.996
+    },
+    {
+      "mutant_id": "M19_vault_keep_legacy_pii",
+      "wave": "wave4",
+      "file": "app/audit_vault.py",
+      "description": "Leaves plaintext legacy PII behind after encryption",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.232
+    },
+    {
+      "mutant_id": "M20_vault_skip_ciphertext_scrub",
+      "wave": "wave4",
+      "file": "app/audit_vault.py",
+      "description": "Leaves encrypted PII ciphertext bytes behind after erasure",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 5.032
+    },
+    {
+      "mutant_id": "M21_vault_skip_shred_flag",
+      "wave": "wave4",
+      "file": "app/audit_vault.py",
+      "description": "Fails to mark SubjectDek shredded=True on erasure",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 5.336
+    },
+    {
+      "mutant_id": "M22_vault_allow_pii_in_audit",
+      "wave": "wave4",
+      "file": "app/audit_vault.py",
+      "description": "Allows plaintext PII into immutable audit_chain",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 5.761
+    },
+    {
+      "mutant_id": "M23_vault_skip_hash_verify",
+      "wave": "wave4",
+      "file": "app/audit_vault.py",
+      "description": "Disables SHA-256 continuity check in verify_audit_chain",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 5.974
+    },
+    {
+      "mutant_id": "M24_vault_skip_erased_flag",
+      "wave": "wave4",
+      "file": "app/audit_vault.py",
+      "description": "Fails to mark Subject.erased=True on DEK shred",
+      "killed": true,
+      "pytest_rc": 1,
+      "elapsed_seconds": 4.789
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{"timestamp":"2026-12-27T01:18:10Z","wait_ms":1480.2,"input_tokens":3420,"output_tokens":1910,"milestone_id":"m1","phase":"scaffold_v1_schema_and_virtual_clock","status":"ok"}
+{"timestamp":"2026-12-27T01:20:05Z","wait_ms":2110.5,"input_tokens":4190,"output_tokens":2240,"milestone_id":"m1","phase":"seed_481718_and_m1_checkpoint_verify","status":"ok"}
+{"timestamp":"2026-12-27T01:22:30Z","wait_ms":1925.0,"input_tokens":5110,"output_tokens":2730,"milestone_id":"m2","phase":"implement_wave1_recursive_cte_ring_scoring","status":"ok"}
+{"timestamp":"2026-12-27T01:24:15Z","wait_ms":1680.4,"input_tokens":4540,"output_tokens":1860,"milestone_id":"m2","phase":"verify_m2_cyclic_and_depth_bounded_rings","status":"ok"}
+{"timestamp":"2026-12-27T01:27:00Z","wait_ms":2390.8,"input_tokens":6120,"output_tokens":3040,"milestone_id":"m3","phase":"implement_wave2_shadow_and_wave3_ny_dst_velocity","status":"ok"}
+{"timestamp":"2026-12-27T01:29:20Z","wait_ms":1940.1,"input_tokens":5280,"output_tokens":2190,"milestone_id":"m3","phase":"verify_m3_shadow_isolation_and_dst_folds","status":"ok"}
+{"timestamp":"2026-12-27T01:32:10Z","wait_ms":2510.6,"input_tokens":6740,"output_tokens":3310,"milestone_id":"m4","phase":"implement_wave4_aes256_dek_erasure_and_audit_verify","status":"ok"}
+{"timestamp":"2026-12-27T01:34:45Z","wait_ms":2085.0,"input_tokens":5860,"output_tokens":2410,"milestone_id":"m4","phase":"verify_m4_coupled_waves_and_audit_continuity","status":"ok"}

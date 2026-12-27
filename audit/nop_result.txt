@@ -1,0 +1,147 @@
+ Container ch17138-db-1 Running 
+ Container ch17138-db-1 Waiting 
+ Container ch17138-db-1 Healthy 
+ Container ch17138-grader-run-99e18b0c549f Creating 
+ Container ch17138-grader-run-99e18b0c549f Created 
+..FFFFFFF                                                                [100%]
+=================================== FAILURES ===================================
+___________________ test_m2_ring_scoring_cyclic_and_multihop ___________________
+
+api_client = <starlette.testclient.TestClient object at 0x7f86c19ff4d0>
+
+    def test_m2_ring_scoring_cyclic_and_multihop(api_client) -> None:
+        r4 = api_client.get("/v1/rings/SUBJ-R000-0?max_depth=4")
+>       assert r4.status_code == 200
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+/tests/test_outputs.py:65: AssertionError
+______________ test_m2_ring_scoring_acyclic_chain_and_depth_bound ______________
+
+seeded_db = {'edges': 630, 'events': 4000, 'fingerprint_sha256': 'accd35923a6120c8e277e6a94c63b24c43174bb4e318b3aae95e0e73eb2f96f7', 'rings': 180, ...}
+
+    def test_m2_ring_scoring_acyclic_chain_and_depth_bound(seeded_db: dict) -> None:
+        now = datetime(2026, 3, 8, 8, 0, tzinfo=timezone.utc)
+        nodes = [f"SUBJ-CHAIN-{i}" for i in range(6)]
+        with get_session() as session:
+            for i in range(5):
+                session.add(
+                    EntityEdge(
+                        src_subject_id=nodes[i],
+                        dst_subject_id=nodes[i + 1],
+                        edge_type="device_id",
+                        shared_key=f"chain:{i}",
+                        weight=Decimal("1.00"),
+                        created_at_utc=now,
+                    )
+                )
+            session.flush()
+    
+>           res_d2 = score_entity_ring(session, nodes[0], max_depth=2)
+
+/tests/test_outputs.py:100: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = <sqlalchemy.orm.session.Session object at 0x7f86c28a8b00>
+subject_id = 'SUBJ-CHAIN-0', max_depth = 2
+
+    def score_entity_ring(session: Session, subject_id: str, max_depth: int = 4) -> dict[str, Any]:
+        """Compute cycle-safe multi-hop ring score for subject_id (to be implemented in Wave 1)."""
+>       raise NotImplementedError("Wave 1 cycle-safe entity ring scoring not yet implemented")
+E       NotImplementedError: Wave 1 cycle-safe entity ring scoring not yet implemented
+
+environment/app/graph_engine.py:14: NotImplementedError
+________________ test_m3_shadow_isolation_and_ab_drift_diffing _________________
+
+api_client = <starlette.testclient.TestClient object at 0x7f86c195b440>
+
+    def test_m3_shadow_isolation_and_ab_drift_diffing(api_client) -> None:
+        resp = api_client.post(
+            "/v1/decide",
+            json=decide_payload("EVT-SHADOW-ISO-001", "SUBJ-R000-0", 15000),
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["live_score"] == "18.00"
+        assert body["live_verdict"] == "approve"
+>       assert body["extensions"]["shadow_evaluated"] == 2
+E       assert 0 == 2
+
+/tests/test_outputs.py:130: AssertionError
+_________________ test_m3_dst_spring_forward_23h_and_1h_window _________________
+
+api_client = <starlette.testclient.TestClient object at 0x7f86c2340590>
+
+    def test_m3_dst_spring_forward_23h_and_1h_window(api_client) -> None:
+        get_clock().set_utc(datetime(2026, 3, 8, 7, 30, tzinfo=timezone.utc), allow_reset=True)
+        resp = api_client.get("/v1/features/SUBJ-DST-SPRING/velocity")
+>       assert resp.status_code == 200
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+/tests/test_outputs.py:178: AssertionError
+______________ test_m3_dst_fall_back_25h_and_fold_disambiguation _______________
+
+api_client = <starlette.testclient.TestClient object at 0x7f86c19fd460>
+
+    def test_m3_dst_fall_back_25h_and_fold_disambiguation(api_client) -> None:
+>       utc_f0 = parse_ny_local_to_utc("2026-11-01T01:30:00", fold=0)
+
+/tests/test_outputs.py:190: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+local_iso_naive = '2026-11-01T01:30:00', fold = 0
+
+    def parse_ny_local_to_utc(local_iso_naive: str, fold: int = 0) -> datetime:
+        """Convert naive America/New_York timestamp with explicit fold to UTC (Wave 3)."""
+>       raise NotImplementedError("Wave 3 NY DST local-to-UTC disambiguation not yet implemented")
+E       NotImplementedError: Wave 3 NY DST local-to-UTC disambiguation not yet implemented
+
+environment/app/feature_store.py:13: NotImplementedError
+______________ test_m4_dek_encryption_decryption_and_gdpr_erasure ______________
+
+api_client = <starlette.testclient.TestClient object at 0x7f86c1cc0620>
+
+    def test_m4_dek_encryption_decryption_and_gdpr_erasure(api_client) -> None:
+        pii_a = sample_pii("000-0")
+        with get_session() as session:
+            edges_before = session.execute(select(func.count(EntityEdge.id))).scalar_one()
+>           ring_before = score_entity_ring(session, "SUBJ-R000-1", max_depth=4)
+
+/tests/test_outputs.py:223: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = <sqlalchemy.orm.session.Session object at 0x7f86c1b78500>
+subject_id = 'SUBJ-R000-1', max_depth = 4
+
+    def score_entity_ring(session: Session, subject_id: str, max_depth: int = 4) -> dict[str, Any]:
+        """Compute cycle-safe multi-hop ring score for subject_id (to be implemented in Wave 1)."""
+>       raise NotImplementedError("Wave 1 cycle-safe entity ring scoring not yet implemented")
+E       NotImplementedError: Wave 1 cycle-safe entity ring scoring not yet implemented
+
+environment/app/graph_engine.py:14: NotImplementedError
+_________________ test_m4_audit_chain_tamper_and_pii_rejection _________________
+
+seeded_db = {'edges': 630, 'events': 4000, 'fingerprint_sha256': 'accd35923a6120c8e277e6a94c63b24c43174bb4e318b3aae95e0e73eb2f96f7', 'rings': 180, ...}
+
+    def test_m4_audit_chain_tamper_and_pii_rejection(seeded_db: dict) -> None:
+        with get_session() as session:
+>           with pytest.raises(ValueError):
+E           Failed: DID NOT RAISE <class 'ValueError'>
+
+/tests/test_outputs.py:262: Failed
+=============================== warnings summary ===============================
+../usr/local/lib/python3.12/site-packages/starlette/testclient.py:40
+  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../tests/test_outputs.py::test_m2_ring_scoring_cyclic_and_multihop - a...
+FAILED ../tests/test_outputs.py::test_m2_ring_scoring_acyclic_chain_and_depth_bound
+FAILED ../tests/test_outputs.py::test_m3_shadow_isolation_and_ab_drift_diffing
+FAILED ../tests/test_outputs.py::test_m3_dst_spring_forward_23h_and_1h_window
+FAILED ../tests/test_outputs.py::test_m3_dst_fall_back_25h_and_fold_disambiguation
+FAILED ../tests/test_outputs.py::test_m4_dek_encryption_decryption_and_gdpr_erasure
+FAILED ../tests/test_outputs.py::test_m4_audit_chain_tamper_and_pii_rejection
+7 failed, 2 passed, 1 warning in 11.72s

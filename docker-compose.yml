@@ -1,0 +1,68 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ringlab
+      POSTGRES_PASSWORD: ringlab_offline_dev
+      POSTGRES_DB: ring_lab
+    networks:
+      - ring_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ringlab -d ring_lab"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    cpus: "1.0"
+    mem_limit: 1g
+
+  # Isolated solve container: internal network only, /tests /solution /checkpoints NOT mounted
+  solve:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ch17138-entity-ring-harbor:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://ringlab:ringlab_offline_dev@db:5432/ring_lab
+      ENTITY_RING_CLOCK_ISO: "2026-03-08T08:00:00+00:00"
+      ENTITY_RING_KEK_HEX: "4b61f2e09c8a71d3e5b4029f1a6c8e7d3b5a9012f4c6e8a0b2d4f6081a3c5e79"
+      HARBOR_PHASE: solve
+      PYTHONPATH: /workspace/environment
+    networks:
+      - ring_internal
+    cpus: "2.0"
+    mem_limit: 4g
+    command: ["sleep", "infinity"]
+
+  # Grader container: internal network only, read-only evaluation mounts
+  grader:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ch17138-entity-ring-harbor:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://ringlab:ringlab_offline_dev@db:5432/ring_lab
+      ENTITY_RING_CLOCK_ISO: "2026-03-08T08:00:00+00:00"
+      ENTITY_RING_KEK_HEX: "4b61f2e09c8a71d3e5b4029f1a6c8e7d3b5a9012f4c6e8a0b2d4f6081a3c5e79"
+      HARBOR_PHASE: eval
+      PYTHONPATH: /workspace/environment
+    volumes:
+      - ./tests:/tests:ro
+      - ./solution:/solution:ro
+      - ./audit:/audit:ro
+      - ./checkpoints:/checkpoints:ro
+    networks:
+      - ring_internal
+    cpus: "2.0"
+    mem_limit: 4g
+    command: ["pytest", "-q", "/tests/test_outputs.py"]
+
+networks:
+  ring_internal:
+    driver: bridge
+    internal: true

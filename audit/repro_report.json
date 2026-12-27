@@ -1,0 +1,13 @@
+{
+  "compare_hash": "accd35923a6120c8e277e6a94c63b24c43174bb4e318b3aae95e0e73eb2f96f7",
+  "cross_build_match": true,
+  "edges": 630,
+  "events": 4000,
+  "rings": 180,
+  "run1_sha256": "accd35923a6120c8e277e6a94c63b24c43174bb4e318b3aae95e0e73eb2f96f7",
+  "run2_sha256": "accd35923a6120c8e277e6a94c63b24c43174bb4e318b3aae95e0e73eb2f96f7",
+  "seed": 481718,
+  "shadow_rules": 3,
+  "subjects": 810,
+  "within_build_match": true
+}

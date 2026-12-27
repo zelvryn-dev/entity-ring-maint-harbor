@@ -1,0 +1,20 @@
+[project]
+name = "entity-ring-maint-harbor"
+version = "1.0.0"
+description = "Harbor Ultra Long Horizon benchmark for multi-wave anti-fraud entity-ring maintenance"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "fixtures", "helpers", "mutant_catalog"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

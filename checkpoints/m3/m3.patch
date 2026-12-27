@@ -1,0 +1,352 @@
+--- a/environment/alembic/versions/0002_wave_indexes.py	1970-01-01 08:00:00.000000000 +0800
++++ b/environment/alembic/versions/0002_wave_indexes.py	2026-12-27 09:41:04.892076708 +0800
+@@ -0,0 +1,24 @@
++# SPDX-License-Identifier: MIT
++"""Add Wave 1-4 indexes for entity_edges, risk_events, and shadow_drift_logs."""
++from __future__ import annotations
++
++from alembic import op
++
++revision = "0002_wave_indexes"
++down_revision = "0001_baseline_schema"
++branch_labels = None
++depends_on = None
++
++
++def upgrade() -> None:
++    op.create_index("ix_entity_edges_src", "entity_edges", ["src_subject_id"])
++    op.create_index("ix_entity_edges_dst", "entity_edges", ["dst_subject_id"])
++    op.create_index("ix_risk_events_subj_ts", "risk_events", ["subject_id", "occurred_at_utc"])
++    op.create_index("ix_shadow_drift_event", "shadow_drift_logs", ["event_id", "rule_id"])
++
++
++def downgrade() -> None:
++    op.drop_index("ix_shadow_drift_event", table_name="shadow_drift_logs")
++    op.drop_index("ix_risk_events_subj_ts", table_name="risk_events")
++    op.drop_index("ix_entity_edges_dst", table_name="entity_edges")
++    op.drop_index("ix_entity_edges_src", table_name="entity_edges")
+--- a/environment/app/feature_store.py	2026-12-27 09:41:04.884076643 +0800
++++ b/environment/app/feature_store.py	2026-12-27 09:41:04.892076708 +0800
+@@ -1,16 +1,42 @@
+ # SPDX-License-Identifier: MIT
+-"""Wave 3 America/New_York DST-safe sliding velocity feature store (baseline M1 placeholder)."""
++"""Wave 3 America/New_York DST-safe 1h/24h sliding velocity windows under VirtualClock."""
+ from __future__ import annotations
+ 
+-from datetime import datetime
++from datetime import datetime, timedelta, timezone
+ from typing import Any
+ 
++from sqlalchemy import func, select
+ from sqlalchemy.orm import Session
+ 
++from app.clock import NY_TZ, get_clock
++from app.models import RiskEvent
++
+ 
+ def parse_ny_local_to_utc(local_iso_naive: str, fold: int = 0) -> datetime:
+-    """Convert naive America/New_York timestamp with explicit fold to UTC (Wave 3)."""
+-    raise NotImplementedError("Wave 3 NY DST local-to-UTC disambiguation not yet implemented")
++    """Convert a naive America/New_York wall-clock string with explicit fold (0 or 1) to UTC."""
++    if fold not in (0, 1):
++        raise ValueError("fold must be 0 or 1")
++    naive = datetime.fromisoformat(local_iso_naive)
++    if naive.tzinfo is not None:
++        raise ValueError("local_iso_naive must not include timezone offset")
++    ny_aware = naive.replace(tzinfo=NY_TZ, fold=fold)
++    return ny_aware.astimezone(timezone.utc)
++
++
++def _ny_local_day_bounds_utc(as_of_ny: datetime) -> tuple[datetime, datetime, int, str]:
++    day_start_ny = datetime(as_of_ny.year, as_of_ny.month, as_of_ny.day, 0, 0, 0, tzinfo=NY_TZ)
++    next_date = (as_of_ny + timedelta(days=1)).date()
++    day_end_ny = datetime(next_date.year, next_date.month, next_date.day, 0, 0, 0, tzinfo=NY_TZ)
++    start_utc = day_start_ny.astimezone(timezone.utc)
++    end_utc = day_end_ny.astimezone(timezone.utc)
++    hours = int(round((end_utc - start_utc).total_seconds() / 3600.0))
++    if hours == 23:
++        transition = "spring_forward"
++    elif hours == 25:
++        transition = "fall_back"
++    else:
++        transition = "normal"
++    return start_utc, end_utc, hours, transition
+ 
+ 
+ def compute_dst_velocity(
+@@ -18,5 +44,54 @@
+     subject_id: str,
+     as_of_utc: datetime | None = None,
+ ) -> dict[str, Any]:
+-    """Compute DST-safe 1h and 24h sliding velocity windows under VirtualClock (Wave 3)."""
+-    raise NotImplementedError("Wave 3 DST-safe sliding velocity windows not yet implemented")
++    """Compute DST-safe 1h/24h elapsed sliding velocity windows using UTC epoch bounds."""
++    ref_utc = (as_of_utc or get_clock().now_utc()).astimezone(timezone.utc)
++    ref_ny = ref_utc.astimezone(NY_TZ)
++
++    win_1h_start = ref_utc - timedelta(seconds=3600)
++    win_24h_start = ref_utc - timedelta(seconds=86400)
++    day_start_utc, day_end_utc, day_hours, transition = _ny_local_day_bounds_utc(ref_ny)
++
++    c1, amt1 = session.execute(
++        select(
++            func.count(RiskEvent.event_id),
++            func.coalesce(func.sum(RiskEvent.amount_minor), 0),
++        ).where(
++            RiskEvent.subject_id == subject_id,
++            RiskEvent.occurred_at_utc >= win_1h_start,
++            RiskEvent.occurred_at_utc <= ref_utc,
++        )
++    ).one()
++
++    c24, amt24 = session.execute(
++        select(
++            func.count(RiskEvent.event_id),
++            func.coalesce(func.sum(RiskEvent.amount_minor), 0),
++        ).where(
++            RiskEvent.subject_id == subject_id,
++            RiskEvent.occurred_at_utc >= win_24h_start,
++            RiskEvent.occurred_at_utc <= ref_utc,
++        )
++    ).one()
++
++    day_cnt = session.execute(
++        select(func.count(RiskEvent.event_id)).where(
++            RiskEvent.subject_id == subject_id,
++            RiskEvent.occurred_at_utc >= day_start_utc,
++            RiskEvent.occurred_at_utc < day_end_utc,
++        )
++    ).scalar_one()
++
++    return {
++        "subject_id": subject_id,
++        "as_of_utc": ref_utc.isoformat(),
++        "as_of_ny": ref_ny.isoformat(),
++        "vel_1h_count": int(c1),
++        "vel_24h_count": int(c24),
++        "vel_1h_amount_minor": int(amt1),
++        "vel_24h_amount_minor": int(amt24),
++        "local_day_hours": day_hours,
++        "dst_transition": transition,
++        "ny_fold": int(ref_ny.fold),
++        "local_day_count": int(day_cnt),
++    }
+--- a/environment/app/graph_engine.py	2026-12-27 09:41:04.884076643 +0800
++++ b/environment/app/graph_engine.py	2026-12-27 09:41:04.892076708 +0800
+@@ -1,14 +1,127 @@
+ # SPDX-License-Identifier: MIT
+-"""Wave 1 entity-graph ring scoring module (baseline M1 placeholder)."""
++"""Wave 1 cycle-safe multi-hop entity-ring scoring via bounded Postgres recursive CTE."""
+ from __future__ import annotations
+ 
++from decimal import Decimal
+ from typing import Any
+ 
++from sqlalchemy import text
+ from sqlalchemy.orm import Session
+ 
+ VALID_EDGE_TYPES = ("device_id", "token_hash", "ip_prefix_24")
+ 
++_RECURSIVE_RING_SQL = text(
++    """
++    WITH RECURSIVE undirected AS (
++        SELECT id, src_subject_id AS u, dst_subject_id AS v, edge_type
++        FROM entity_edges
++        WHERE edge_type IN ('device_id', 'token_hash', 'ip_prefix_24')
++        UNION ALL
++        SELECT id, dst_subject_id AS u, src_subject_id AS v, edge_type
++        FROM entity_edges
++        WHERE edge_type IN ('device_id', 'token_hash', 'ip_prefix_24')
++    ),
++    walk(node, depth, path) AS (
++        SELECT CAST(:root AS TEXT), 0, ARRAY[CAST(:root AS TEXT)]
++        UNION ALL
++        SELECT u.v, w.depth + 1, w.path || u.v
++        FROM walk w
++        JOIN undirected u ON u.u = w.node
++        WHERE w.depth < :max_depth
++          AND NOT (u.v = ANY(w.path))
++    )
++    SELECT node, MIN(depth) AS min_depth
++    FROM walk
++    GROUP BY node
++    ORDER BY node ASC
++    """
++)
++
++_INDUCED_EDGES_SQL = text(
++    """
++    SELECT id, src_subject_id, dst_subject_id, edge_type
++    FROM entity_edges
++    WHERE edge_type IN ('device_id', 'token_hash', 'ip_prefix_24')
++      AND src_subject_id = ANY(:members)
++      AND dst_subject_id = ANY(:members)
++    """
++)
++
++
++def _has_undirected_cycle(members: list[str], pairs: list[tuple[str, str]]) -> bool:
++    adj: dict[str, set[str]] = {m: set() for m in members}
++    for u, v in pairs:
++        if u == v:
++            return True
++        adj.setdefault(u, set()).add(v)
++        adj.setdefault(v, set()).add(u)
++
++    visited: set[str] = set()
++    for start in sorted(adj):
++        if start in visited:
++            continue
++        stack: list[tuple[str, str | None]] = [(start, None)]
++        while stack:
++            node, parent = stack.pop()
++            if node in visited:
++                continue
++            visited.add(node)
++            for nb in adj.get(node, ()):
++                if nb == parent:
++                    continue
++                if nb in visited:
++                    return True
++                stack.append((nb, node))
++    return False
++
++
++def compute_ring_score(
++    member_count: int,
++    dim_count: int,
++    max_hop: int,
++    cycle_detected: bool,
++) -> Decimal:
++    member_pts = min(Decimal("45.00"), Decimal(max(0, member_count - 1)) * Decimal("12.50"))
++    dim_pts = Decimal(dim_count) * Decimal("10.00")
++    hop_pts = Decimal(max_hop) * Decimal("4.00")
++    cycle_pts = Decimal("15.00") if cycle_detected else Decimal("0.00")
++    return min(
++        Decimal("100.00"),
++        (member_pts + dim_pts + hop_pts + cycle_pts).quantize(Decimal("0.01")),
++    )
++
+ 
+ def score_entity_ring(session: Session, subject_id: str, max_depth: int = 4) -> dict[str, Any]:
+-    """Compute cycle-safe multi-hop ring score for subject_id (to be implemented in Wave 1)."""
+-    raise NotImplementedError("Wave 1 cycle-safe entity ring scoring not yet implemented")
++    """Score multi-hop device/token/IP rings cycle-safely using bounded Postgres recursive CTE."""
++    if max_depth < 1 or max_depth > 8:
++        raise ValueError("max_depth must be between 1 and 8")
++
++    rows = session.execute(
++        _RECURSIVE_RING_SQL, {"root": subject_id, "max_depth": max_depth}
++    ).all()
++    if not rows:
++        members = [subject_id]
++        max_hop = 0
++    else:
++        members = sorted({str(r[0]) for r in rows})
++        max_hop = max(int(r[1]) for r in rows)
++
++    edge_rows = session.execute(_INDUCED_EDGES_SQL, {"members": members}).all()
++    unique_pairs: set[tuple[str, str]] = set()
++    dims: set[str] = set()
++    for _, src, dst, et in edge_rows:
++        a, b = (src, dst) if src <= dst else (dst, src)
++        unique_pairs.add((a, b))
++        dims.add(str(et))
++
++    cycle_detected = _has_undirected_cycle(members, list(unique_pairs))
++    ring_score = compute_ring_score(len(members), len(dims), max_hop, cycle_detected)
++    return {
++        "subject_id": subject_id,
++        "ring_members": members,
++        "max_hop": max_hop,
++        "edge_count": len(unique_pairs),
++        "shared_dimensions": sorted(dims),
++        "cycle_detected": cycle_detected,
++        "ring_score": ring_score,
++    }
+--- a/environment/app/shadow_eval.py	2026-12-27 09:41:04.884076643 +0800
++++ b/environment/app/shadow_eval.py	2026-12-27 09:41:04.892076708 +0800
+@@ -1,13 +1,30 @@
+ # SPDX-License-Identifier: MIT
+-"""Wave 2 isolated shadow-rule rollout and A/B drift diffing (baseline M1 placeholder)."""
++"""Wave 2 isolated shadow-rule rollout and A/B drift diffing without live verdict mutation."""
+ from __future__ import annotations
+ 
+ from datetime import datetime
+ from decimal import Decimal
+ from typing import Any
+ 
++from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
++from app.clock import get_clock
++from app.models import ShadowDriftLog, ShadowRule
++
++
++def compute_shadow_score(
++    live_score: Decimal,
++    ring_score: Decimal,
++    vel_1h_count: int,
++) -> Decimal:
++    raw = (
++        Decimal(live_score)
++        + Decimal(ring_score) * Decimal("0.35")
++        + Decimal(vel_1h_count) * Decimal("5.00")
++    )
++    return min(Decimal("100.00"), raw.quantize(Decimal("0.01")))
++
+ 
+ def evaluate_shadow_rules(
+     session: Session,
+@@ -23,5 +40,49 @@
+     vel_24h_count: int,
+     evaluated_at_utc: datetime | None = None,
+ ) -> list[dict[str, Any]]:
+-    """Evaluate enabled shadow rules without mutating live verdicts (Wave 2)."""
+-    raise NotImplementedError("Wave 2 isolated shadow-rule rollout not yet implemented")
++    """Evaluate enabled shadow rules read-only and log A/B drift diffs."""
++    rules = session.execute(
++        select(ShadowRule).where(ShadowRule.enabled.is_(True)).order_by(ShadowRule.rule_id.asc())
++    ).scalars().all()
++
++    ts = evaluated_at_utc or get_clock().now_utc()
++    live_sc = Decimal(live_score).quantize(Decimal("0.01"))
++    shadow_sc = compute_shadow_score(live_sc, Decimal(ring_score), vel_1h_count)
++    delta = (shadow_sc - live_sc).quantize(Decimal("0.01"))
++
++    results: list[dict[str, Any]] = []
++    for rule in rules:
++        matched = (
++            Decimal(ring_score) >= Decimal(rule.min_ring_score)
++            and int(vel_1h_count) >= int(rule.min_vel_1h)
++            and int(vel_24h_count) >= int(rule.min_vel_24h)
++            and int(amount_minor) >= int(rule.min_amount_minor)
++        )
++        shadow_verdict = rule.candidate_verdict if matched else live_verdict
++        drift_flag = shadow_verdict != live_verdict
++        row = ShadowDriftLog(
++            event_id=event_id,
++            rule_id=rule.rule_id,
++            subject_token_id=subject_token_id,
++            live_verdict=live_verdict,
++            shadow_verdict=shadow_verdict,
++            live_score=live_sc,
++            shadow_score=shadow_sc,
++            score_delta=delta,
++            drift_flag=drift_flag,
++            evaluated_at_utc=ts,
++        )
++        session.add(row)
++        results.append({
++            "event_id": event_id,
++            "rule_id": rule.rule_id,
++            "subject_id": subject_id,
++            "live_verdict": live_verdict,
++            "shadow_verdict": shadow_verdict,
++            "live_score": str(live_sc),
++            "shadow_score": str(shadow_sc),
++            "score_delta": str(delta),
++            "drift_flag": drift_flag,
++        })
++    session.flush()
++    return results

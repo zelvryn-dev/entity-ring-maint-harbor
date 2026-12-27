@@ -1,0 +1,20 @@
+HARBOR COMPLIANCE SCAN REPORT
+=============================
+Target: /opt/clawhunt-build/orders/17138/entity_ring_maint_harbor
+Status: PASS
+Components Scanned: 14
+Blocked License Violations: 0
+Weak Copyleft Warnings: 1
+Unknown / Unresolved Licenses: 0
+Secret / PII Findings: 0
+Suppressed Synthetic PII Matches: 0
+
+[License Violations]
+  None
+
+[Secret & PII Findings]
+  None
+
+[Ecosystem Summary]
+  python: 13
+  repository: 1

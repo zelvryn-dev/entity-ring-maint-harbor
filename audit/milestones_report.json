@@ -1,0 +1,98 @@
+{
+  "acyclic": true,
+  "checkpoints": {
+    "m1": {
+      "checkpoint_dir": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m1",
+      "exists": true,
+      "script": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m1/verify.sh"
+    },
+    "m2": {
+      "checkpoint_dir": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m2",
+      "exists": true,
+      "script": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m2/verify.sh"
+    },
+    "m3": {
+      "checkpoint_dir": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m3",
+      "exists": true,
+      "script": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m3/verify.sh"
+    },
+    "m4": {
+      "checkpoint_dir": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m4",
+      "exists": true,
+      "script": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m4/verify.sh"
+    }
+  },
+  "cycle_nodes": [],
+  "dag_path": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/milestones/DAG.json",
+  "errors": [],
+  "milestone_count": 4,
+  "replay_executed": true,
+  "replay_results": {
+    "m1": {
+      "duration_ms": 10612.04,
+      "exit_code": 0,
+      "passed": true,
+      "script": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m1/verify.sh",
+      "stderr_tail": " Container ch17138-db-1 Running \n Container ch17138-db-1 Waiting \n Container ch17138-db-1 Healthy \n Container ch17138-db-1 Running \n Container ch17138-db-1 Waiting \n Container ch17138-db-1 Healthy \n Container ch17138-grader-run-f03f128dfedf Creating \n Container ch17138-grader-run-f03f128dfedf Created \n",
+      "stdout_tail": "..                                                                       [100%]\n=============================== warnings summary ===============================\n../usr/local/lib/python3.12/site-packages/starlette/testclient.py:40\n  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2 passed, 7 deselected, 1 warning in 4.26s\nM1 boundary OK: Wave 1 not yet implemented in baseline\n"
+    },
+    "m2": {
+      "duration_ms": 9691.16,
+      "exit_code": 0,
+      "passed": true,
+      "script": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m2/verify.sh",
+      "stderr_tail": " Container ch17138-db-1 Running \n Container ch17138-db-1 Waiting \n Container ch17138-db-1 Healthy \n Container ch17138-db-1 Running \n Container ch17138-db-1 Waiting \n Container ch17138-db-1 Healthy \n Container ch17138-grader-run-2edd83f8c523 Creating \n Container ch17138-grader-run-2edd83f8c523 Created \n",
+      "stdout_tail": "....                                                                     [100%]\n=============================== warnings summary ===============================\n../../usr/local/lib/python3.12/site-packages/starlette/testclient.py:40\n  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n4 passed, 5 deselected, 1 warning in 4.12s\nM2 boundary OK: Wave 3 not yet implemented at M2\n"
+    },
+    "m3": {
+      "duration_ms": 17390.13,
+      "exit_code": 0,
+      "passed": true,
+      "script": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m3/verify.sh",
+      "stderr_tail": " Container ch17138-db-1 Running \n Container ch17138-db-1 Waiting \n Container ch17138-db-1 Healthy \n Container ch17138-db-1 Running \n Container ch17138-db-1 Waiting \n Container ch17138-db-1 Healthy \n Container ch17138-grader-run-e3aa0cf08d1f Creating \n Container ch17138-grader-run-e3aa0cf08d1f Created \n",
+      "stdout_tail": ".......                                                                  [100%]\n=============================== warnings summary ===============================\n../../usr/local/lib/python3.12/site-packages/starlette/testclient.py:40\n  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n7 passed, 2 deselected, 1 warning in 11.10s\nM3 boundary OK: Wave 4 not yet implemented at M3\n"
+    },
+    "m4": {
+      "duration_ms": 17933.25,
+      "exit_code": 0,
+      "passed": true,
+      "script": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/checkpoints/m4/verify.sh",
+      "stderr_tail": " Container ch17138-db-1 Running \n Container ch17138-db-1 Waiting \n Container ch17138-db-1 Healthy \n Container ch17138-db-1 Running \n Container ch17138-db-1 Waiting \n Container ch17138-db-1 Healthy \n Container ch17138-grader-run-376b1bb1d78b Creating \n Container ch17138-grader-run-376b1bb1d78b Created \n",
+      "stdout_tail": ".........                                                                [100%]\n=============================== warnings summary ===============================\n../../usr/local/lib/python3.12/site-packages/starlette/testclient.py:40\n  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n9 passed, 1 warning in 12.74s\n"
+    }
+  },
+  "repo_root": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor",
+  "status": "PASS",
+  "topological_order": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+  ],
+  "trace": {
+    "errors": [],
+    "path": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor/milestones/trace.jsonl",
+    "summary": {
+      "event_count": 8,
+      "milestones_covered": [
+        "m1",
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "milestones_uncovered": [],
+      "per_milestone_events": {
+        "m1": 2,
+        "m2": 2,
+        "m3": 2,
+        "m4": 2
+      },
+      "total_input_tokens": 41260,
+      "total_output_tokens": 19690,
+      "total_wait_ms": 16122.6
+    },
+    "valid": true,
+    "warnings": []
+  },
+  "warnings": []
+}

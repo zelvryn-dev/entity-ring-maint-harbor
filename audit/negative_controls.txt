@@ -1,0 +1,10 @@
+ Container ch17138-db-1 Running 
+ Container ch17138-db-1 Waiting 
+ Container ch17138-db-1 Healthy 
+ Container ch17138-grader-run-55bc74fe89d0 Creating 
+ Container ch17138-grader-run-55bc74fe89d0 Created 
+CAUGHT: nc1_shadow_mutates_live_verdict (pytest exit=1)
+CAUGHT: nc2_broken_cycle_detection (pytest exit=1)
+CAUGHT: nc3_naive_dst_wallclock_hour (pytest exit=1)
+CAUGHT: nc4_erasure_deletes_edges (pytest exit=1)
+All 4/4 negative controls caught cleanly.

@@ -1,0 +1,508 @@
+--- a/environment/alembic/versions/0002_wave_indexes.py	1970-01-01 08:00:00.000000000 +0800
++++ b/environment/alembic/versions/0002_wave_indexes.py	2026-12-27 09:41:04.892076708 +0800
+@@ -0,0 +1,24 @@
++# SPDX-License-Identifier: MIT
++"""Add Wave 1-4 indexes for entity_edges, risk_events, and shadow_drift_logs."""
++from __future__ import annotations
++
++from alembic import op
++
++revision = "0002_wave_indexes"
++down_revision = "0001_baseline_schema"
++branch_labels = None
++depends_on = None
++
++
++def upgrade() -> None:
++    op.create_index("ix_entity_edges_src", "entity_edges", ["src_subject_id"])
++    op.create_index("ix_entity_edges_dst", "entity_edges", ["dst_subject_id"])
++    op.create_index("ix_risk_events_subj_ts", "risk_events", ["subject_id", "occurred_at_utc"])
++    op.create_index("ix_shadow_drift_event", "shadow_drift_logs", ["event_id", "rule_id"])
++
++
++def downgrade() -> None:
++    op.drop_index("ix_shadow_drift_event", table_name="shadow_drift_logs")
++    op.drop_index("ix_risk_events_subj_ts", table_name="risk_events")
++    op.drop_index("ix_entity_edges_dst", table_name="entity_edges")
++    op.drop_index("ix_entity_edges_src", table_name="entity_edges")
+--- a/environment/app/audit_vault.py	2026-12-27 09:41:04.884076643 +0800
++++ b/environment/app/audit_vault.py	2026-12-27 09:41:04.892076708 +0800
+@@ -4,16 +4,31 @@
+ 
+ import hashlib
+ import json
++import os
++import re
+ from datetime import datetime
+ from typing import Any
+ 
++from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
+ from app.clock import get_clock
+-from app.models import AuditChainEntry
++from app.models import AuditChainEntry, Subject, SubjectDek
+ 
+ GENESIS_HASH = "0" * 64
++DEFAULT_KEK_HEX = "4b61f2e09c8a71d3e5b4029f1a6c8e7d3b5a9012f4c6e8a0b2d4f6081a3c5e79"
++PII_LEAK_RE = re.compile(
++    r'"(?:email|phone|full_name|doc_ref)"|@example\.invalid|SYN-DOC-|SYN-SOLO-',
++    re.I,
++)
++
++
++def _get_kek_bytes() -> bytes:
++    raw = bytes.fromhex(os.environ.get("ENTITY_RING_KEK_HEX", DEFAULT_KEK_HEX))
++    if len(raw) != 32:
++        raise ValueError("ENTITY_RING_KEK_HEX must decode to 32 bytes for AES-256-GCM")
++    return raw
+ 
+ 
+ def compute_entry_hash(
+@@ -40,6 +55,8 @@
+     ).scalar_one_or_none()
+     prev_hash = last.entry_hash if last is not None else GENESIS_HASH
+     payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
++    if PII_LEAK_RE.search(payload_json):
++        raise ValueError("Refusing to write plaintext PII into immutable audit_chain")
+     entry_hash = compute_entry_hash(prev_hash, event_type, subject_token_id, payload_json)
+     entry = AuditChainEntry(
+         event_type=event_type,
+@@ -59,13 +76,69 @@
+     subject_id: str,
+     pii_payload: dict[str, Any],
+ ) -> dict[str, Any]:
+-    """Encrypt subject PII under a per-subject AES-256-GCM DEK (Wave 4)."""
+-    raise NotImplementedError("Wave 4 per-subject AES-256-GCM DEK encryption not yet implemented")
++    """Encrypt subject PII under a unique 256-bit per-subject DEK wrapped by AES-256-GCM."""
++    subj = session.get(Subject, subject_id)
++    if subj is None:
++        raise KeyError(f"Unknown subject_id: {subject_id}")
++    if subj.erased:
++        raise PermissionError(f"Subject {subject_id} has been erased")
++
++    dek = os.urandom(32)
++    wrap_nonce = os.urandom(12)
++    kek_aead = AESGCM(_get_kek_bytes())
++    wrapped_dek = kek_aead.encrypt(wrap_nonce, dek, subject_id.encode("utf-8"))
++
++    pii_nonce = os.urandom(12)
++    pii_bytes = json.dumps(pii_payload, sort_keys=True, ensure_ascii=True).encode("utf-8")
++    aad = subj.subject_token_id.encode("utf-8")
++    pii_ciphertext = AESGCM(dek).encrypt(pii_nonce, pii_bytes, aad)
++
++    subj.pii_ciphertext = pii_ciphertext
++    subj.pii_nonce = pii_nonce
++    subj.pii_plaintext_legacy = None
++
++    existing_dek = session.get(SubjectDek, subject_id)
++    if existing_dek is None:
++        session.add(
++            SubjectDek(
++                subject_id=subject_id,
++                wrapped_dek=wrapped_dek,
++                wrap_nonce=wrap_nonce,
++                key_version=1,
++                shredded=False,
++            )
++        )
++    else:
++        existing_dek.wrapped_dek = wrapped_dek
++        existing_dek.wrap_nonce = wrap_nonce
++        existing_dek.key_version += 1
++        existing_dek.shredded = False
++        existing_dek.shredded_at_utc = None
++    session.flush()
++    return {"subject_id": subject_id, "encrypted": True, "ciphertext_bytes": len(pii_ciphertext)}
+ 
+ 
+ def decrypt_subject_pii(session: Session, subject_id: str) -> dict[str, Any]:
+-    """Decrypt subject PII using its wrapped DEK if not shredded (Wave 4)."""
+-    raise NotImplementedError("Wave 4 per-subject DEK decryption not yet implemented")
++    """Decrypt subject PII if subject DEK has not been shredded."""
++    subj = session.get(Subject, subject_id)
++    dek_row = session.get(SubjectDek, subject_id)
++    if subj is None:
++        raise KeyError(f"Unknown subject_id: {subject_id}")
++    if subj.erased or dek_row is None or dek_row.shredded:
++        raise PermissionError(f"DEK shredded or subject erased for {subject_id}")
++    if not (
++        dek_row.wrapped_dek
++        and dek_row.wrap_nonce
++        and subj.pii_ciphertext
++        and subj.pii_nonce
++    ):
++        raise PermissionError(f"Encrypted payload unavailable for {subject_id}")
++
++    kek_aead = AESGCM(_get_kek_bytes())
++    dek = kek_aead.decrypt(dek_row.wrap_nonce, dek_row.wrapped_dek, subject_id.encode("utf-8"))
++    aad = subj.subject_token_id.encode("utf-8")
++    plain = AESGCM(dek).decrypt(subj.pii_nonce, subj.pii_ciphertext, aad)
++    return json.loads(plain.decode("utf-8"))
+ 
+ 
+ def shred_subject_dek(
+@@ -73,10 +146,73 @@
+     subject_id: str,
+     reason: str = "gdpr_erasure",
+ ) -> dict[str, Any]:
+-    """Irreversibly shred per-subject DEK and scrub PII keeping edges and audit chain valid."""
+-    raise NotImplementedError("Wave 4 GDPR DEK erasure not yet implemented")
++    """Shred per-subject DEK and scrub PII while keeping edges and audit chain intact."""
++    subj = session.get(Subject, subject_id)
++    if subj is None:
++        raise KeyError(f"Unknown subject_id: {subject_id}")
++    now = get_clock().now_utc()
++
++    dek_row = session.get(SubjectDek, subject_id)
++    if dek_row is None:
++        dek_row = SubjectDek(
++            subject_id=subject_id,
++            wrapped_dek=b"",
++            wrap_nonce=b"",
++            key_version=1,
++            shredded=True,
++            shredded_at_utc=now,
++        )
++        session.add(dek_row)
++    else:
++        dek_row.wrapped_dek = b""
++        dek_row.wrap_nonce = b""
++        dek_row.shredded = True
++        dek_row.shredded_at_utc = now
++
++    subj.pii_plaintext_legacy = None
++    subj.pii_ciphertext = b""
++    subj.pii_nonce = b""
++    subj.erased = True
++    subj.erased_at_utc = now
++    session.flush()
++
++    audit_entry = append_audit_entry(
++        session,
++        event_type="GDPR_DEK_ERASED",
++        subject_token_id=subj.subject_token_id,
++        payload={"reason": reason, "erased": True, "dek_shredded": True},
++        created_at_utc=now,
++    )
++    return {
++        "subject_id": subject_id,
++        "subject_token_id": subj.subject_token_id,
++        "erased": True,
++        "dek_shredded": True,
++        "audit_seq_id": audit_entry.seq_id,
++        "audit_hash": audit_entry.entry_hash,
++    }
+ 
+ 
+ def verify_audit_chain(session: Session) -> dict[str, Any]:
+-    """Verify SHA-256 continuity and zero plaintext PII leakage across audit_chain (Wave 4)."""
+-    raise NotImplementedError("Wave 4 audit_chain verifier not yet implemented")
++    """Verify SHA-256 continuity from GENESIS to tail and zero plaintext PII leaks."""
++    entries = session.execute(
++        select(AuditChainEntry).order_by(AuditChainEntry.seq_id.asc())
++    ).scalars().all()
++    expected_prev = GENESIS_HASH
++    broken: list[int] = []
++    leaks: list[int] = []
++    for row in entries:
++        recomputed = compute_entry_hash(
++            row.prev_hash, row.event_type, row.subject_token_id, row.payload_json
++        )
++        if row.prev_hash != expected_prev or row.entry_hash != recomputed:
++            broken.append(row.seq_id)
++        if PII_LEAK_RE.search(row.payload_json):
++            leaks.append(row.seq_id)
++        expected_prev = row.entry_hash
++    return {
++        "valid": len(entries) > 0 and len(broken) == 0 and len(leaks) == 0,
++        "entries_checked": len(entries),
++        "broken_seq_ids": broken,
++        "pii_leak_seq_ids": leaks,
++    }
+--- a/environment/app/feature_store.py	2026-12-27 09:41:04.884076643 +0800
++++ b/environment/app/feature_store.py	2026-12-27 09:41:04.892076708 +0800
+@@ -1,16 +1,42 @@
+ # SPDX-License-Identifier: MIT
+-"""Wave 3 America/New_York DST-safe sliding velocity feature store (baseline M1 placeholder)."""
++"""Wave 3 America/New_York DST-safe 1h/24h sliding velocity windows under VirtualClock."""
+ from __future__ import annotations
+ 
+-from datetime import datetime
++from datetime import datetime, timedelta, timezone
+ from typing import Any
+ 
++from sqlalchemy import func, select
+ from sqlalchemy.orm import Session
+ 
++from app.clock import NY_TZ, get_clock
++from app.models import RiskEvent
++
+ 
+ def parse_ny_local_to_utc(local_iso_naive: str, fold: int = 0) -> datetime:
+-    """Convert naive America/New_York timestamp with explicit fold to UTC (Wave 3)."""
+-    raise NotImplementedError("Wave 3 NY DST local-to-UTC disambiguation not yet implemented")
++    """Convert a naive America/New_York wall-clock string with explicit fold (0 or 1) to UTC."""
++    if fold not in (0, 1):
++        raise ValueError("fold must be 0 or 1")
++    naive = datetime.fromisoformat(local_iso_naive)
++    if naive.tzinfo is not None:
++        raise ValueError("local_iso_naive must not include timezone offset")
++    ny_aware = naive.replace(tzinfo=NY_TZ, fold=fold)
++    return ny_aware.astimezone(timezone.utc)
++
++
++def _ny_local_day_bounds_utc(as_of_ny: datetime) -> tuple[datetime, datetime, int, str]:
++    day_start_ny = datetime(as_of_ny.year, as_of_ny.month, as_of_ny.day, 0, 0, 0, tzinfo=NY_TZ)
++    next_date = (as_of_ny + timedelta(days=1)).date()
++    day_end_ny = datetime(next_date.year, next_date.month, next_date.day, 0, 0, 0, tzinfo=NY_TZ)
++    start_utc = day_start_ny.astimezone(timezone.utc)
++    end_utc = day_end_ny.astimezone(timezone.utc)
++    hours = int(round((end_utc - start_utc).total_seconds() / 3600.0))
++    if hours == 23:
++        transition = "spring_forward"
++    elif hours == 25:
++        transition = "fall_back"
++    else:
++        transition = "normal"
++    return start_utc, end_utc, hours, transition
+ 
+ 
+ def compute_dst_velocity(
+@@ -18,5 +44,54 @@
+     subject_id: str,
+     as_of_utc: datetime | None = None,
+ ) -> dict[str, Any]:
+-    """Compute DST-safe 1h and 24h sliding velocity windows under VirtualClock (Wave 3)."""
+-    raise NotImplementedError("Wave 3 DST-safe sliding velocity windows not yet implemented")
++    """Compute DST-safe 1h/24h elapsed sliding velocity windows using UTC epoch bounds."""
++    ref_utc = (as_of_utc or get_clock().now_utc()).astimezone(timezone.utc)
++    ref_ny = ref_utc.astimezone(NY_TZ)
++
++    win_1h_start = ref_utc - timedelta(seconds=3600)
++    win_24h_start = ref_utc - timedelta(seconds=86400)
++    day_start_utc, day_end_utc, day_hours, transition = _ny_local_day_bounds_utc(ref_ny)
++
++    c1, amt1 = session.execute(
++        select(
++            func.count(RiskEvent.event_id),
++            func.coalesce(func.sum(RiskEvent.amount_minor), 0),
++        ).where(
++            RiskEvent.subject_id == subject_id,
++            RiskEvent.occurred_at_utc >= win_1h_start,
++            RiskEvent.occurred_at_utc <= ref_utc,
++        )
++    ).one()
++
++    c24, amt24 = session.execute(
++        select(
++            func.count(RiskEvent.event_id),
++            func.coalesce(func.sum(RiskEvent.amount_minor), 0),
++        ).where(
++            RiskEvent.subject_id == subject_id,
++            RiskEvent.occurred_at_utc >= win_24h_start,
++            RiskEvent.occurred_at_utc <= ref_utc,
++        )
++    ).one()
++
++    day_cnt = session.execute(
++        select(func.count(RiskEvent.event_id)).where(
++            RiskEvent.subject_id == subject_id,
++            RiskEvent.occurred_at_utc >= day_start_utc,
++            RiskEvent.occurred_at_utc < day_end_utc,
++        )
++    ).scalar_one()
++
++    return {
++        "subject_id": subject_id,
++        "as_of_utc": ref_utc.isoformat(),
++        "as_of_ny": ref_ny.isoformat(),
++        "vel_1h_count": int(c1),
++        "vel_24h_count": int(c24),
++        "vel_1h_amount_minor": int(amt1),
++        "vel_24h_amount_minor": int(amt24),
++        "local_day_hours": day_hours,
++        "dst_transition": transition,
++        "ny_fold": int(ref_ny.fold),
++        "local_day_count": int(day_cnt),
++    }
+--- a/environment/app/graph_engine.py	2026-12-27 09:41:04.884076643 +0800
++++ b/environment/app/graph_engine.py	2026-12-27 09:41:04.928077004 +0800
+@@ -1,14 +1,87 @@
+ # SPDX-License-Identifier: MIT
+-"""Wave 1 entity-graph ring scoring module (baseline M1 placeholder)."""
++"""Alternative valid Wave 1 implementation using bounded iterative Python BFS + visited set."""
+ from __future__ import annotations
+ 
++from collections import deque
++from decimal import Decimal
+ from typing import Any
+ 
++from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
++from app.models import EntityEdge
++
+ VALID_EDGE_TYPES = ("device_id", "token_hash", "ip_prefix_24")
+ 
+ 
++def compute_ring_score(
++    member_count: int,
++    dim_count: int,
++    max_hop: int,
++    cycle_detected: bool,
++) -> Decimal:
++    member_pts = min(Decimal("45.00"), Decimal(max(0, member_count - 1)) * Decimal("12.50"))
++    dim_pts = Decimal(dim_count) * Decimal("10.00")
++    hop_pts = Decimal(max_hop) * Decimal("4.00")
++    cycle_pts = Decimal("15.00") if cycle_detected else Decimal("0.00")
++    return min(
++        Decimal("100.00"),
++        (member_pts + dim_pts + hop_pts + cycle_pts).quantize(Decimal("0.01")),
++    )
++
++
+ def score_entity_ring(session: Session, subject_id: str, max_depth: int = 4) -> dict[str, Any]:
+-    """Compute cycle-safe multi-hop ring score for subject_id (to be implemented in Wave 1)."""
+-    raise NotImplementedError("Wave 1 cycle-safe entity ring scoring not yet implemented")
++    """Cycle-safe iterative BFS implementation (behaviorally equivalent to SQL recursive CTE)."""
++    if max_depth < 1 or max_depth > 8:
++        raise ValueError("max_depth must be between 1 and 8")
++
++    all_edges = session.execute(
++        select(EntityEdge).where(EntityEdge.edge_type.in_(VALID_EDGE_TYPES))
++    ).scalars().all()
++
++    adj: dict[str, list[tuple[str, str]]] = {}
++    for e in all_edges:
++        adj.setdefault(e.src_subject_id, []).append((e.dst_subject_id, e.edge_type))
++        adj.setdefault(e.dst_subject_id, []).append((e.src_subject_id, e.edge_type))
++
++    dist: dict[str, int] = {subject_id: 0}
++    queue: deque[str] = deque([subject_id])
++    while queue:
++        cur = queue.popleft()
++        cur_d = dist[cur]
++        if cur_d >= max_depth:
++            continue
++        for nb, _ in adj.get(cur, ()):
++            if nb not in dist:
++                dist[nb] = cur_d + 1
++                queue.append(nb)
++
++    members = sorted(dist.keys())
++    member_set = set(members)
++    max_hop = max(dist.values()) if dist else 0
++
++    unique_pairs: set[tuple[str, str]] = set()
++    dims: set[str] = set()
++    for e in all_edges:
++        if e.src_subject_id in member_set and e.dst_subject_id in member_set:
++            a, b = (
++                (e.src_subject_id, e.dst_subject_id)
++                if e.src_subject_id <= e.dst_subject_id
++                else (e.dst_subject_id, e.src_subject_id)
++            )
++            unique_pairs.add((a, b))
++            dims.add(e.edge_type)
++
++    # Undirected cycle exists iff |E| >= |V| for connected component (or self-loop)
++    has_self = any(a == b for a, b in unique_pairs)
++    cycle_detected = has_self or (len(unique_pairs) >= len(members) and len(members) >= 3)
++    ring_score = compute_ring_score(len(members), len(dims), max_hop, cycle_detected)
++    return {
++        "subject_id": subject_id,
++        "ring_members": members,
++        "max_hop": max_hop,
++        "edge_count": len(unique_pairs),
++        "shared_dimensions": sorted(dims),
++        "cycle_detected": cycle_detected,
++        "ring_score": ring_score,
++    }
+--- a/environment/app/shadow_eval.py	2026-12-27 09:41:04.884076643 +0800
++++ b/environment/app/shadow_eval.py	2026-12-27 09:41:04.892076708 +0800
+@@ -1,13 +1,30 @@
+ # SPDX-License-Identifier: MIT
+-"""Wave 2 isolated shadow-rule rollout and A/B drift diffing (baseline M1 placeholder)."""
++"""Wave 2 isolated shadow-rule rollout and A/B drift diffing without live verdict mutation."""
+ from __future__ import annotations
+ 
+ from datetime import datetime
+ from decimal import Decimal
+ from typing import Any
+ 
++from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
++from app.clock import get_clock
++from app.models import ShadowDriftLog, ShadowRule
++
++
++def compute_shadow_score(
++    live_score: Decimal,
++    ring_score: Decimal,
++    vel_1h_count: int,
++) -> Decimal:
++    raw = (
++        Decimal(live_score)
++        + Decimal(ring_score) * Decimal("0.35")
++        + Decimal(vel_1h_count) * Decimal("5.00")
++    )
++    return min(Decimal("100.00"), raw.quantize(Decimal("0.01")))
++
+ 
+ def evaluate_shadow_rules(
+     session: Session,
+@@ -23,5 +40,49 @@
+     vel_24h_count: int,
+     evaluated_at_utc: datetime | None = None,
+ ) -> list[dict[str, Any]]:
+-    """Evaluate enabled shadow rules without mutating live verdicts (Wave 2)."""
+-    raise NotImplementedError("Wave 2 isolated shadow-rule rollout not yet implemented")
++    """Evaluate enabled shadow rules read-only and log A/B drift diffs."""
++    rules = session.execute(
++        select(ShadowRule).where(ShadowRule.enabled.is_(True)).order_by(ShadowRule.rule_id.asc())
++    ).scalars().all()
++
++    ts = evaluated_at_utc or get_clock().now_utc()
++    live_sc = Decimal(live_score).quantize(Decimal("0.01"))
++    shadow_sc = compute_shadow_score(live_sc, Decimal(ring_score), vel_1h_count)
++    delta = (shadow_sc - live_sc).quantize(Decimal("0.01"))
++
++    results: list[dict[str, Any]] = []
++    for rule in rules:
++        matched = (
++            Decimal(ring_score) >= Decimal(rule.min_ring_score)
++            and int(vel_1h_count) >= int(rule.min_vel_1h)
++            and int(vel_24h_count) >= int(rule.min_vel_24h)
++            and int(amount_minor) >= int(rule.min_amount_minor)
++        )
++        shadow_verdict = rule.candidate_verdict if matched else live_verdict
++        drift_flag = shadow_verdict != live_verdict
++        row = ShadowDriftLog(
++            event_id=event_id,
++            rule_id=rule.rule_id,
++            subject_token_id=subject_token_id,
++            live_verdict=live_verdict,
++            shadow_verdict=shadow_verdict,
++            live_score=live_sc,
++            shadow_score=shadow_sc,
++            score_delta=delta,
++            drift_flag=drift_flag,
++            evaluated_at_utc=ts,
++        )
++        session.add(row)
++        results.append({
++            "event_id": event_id,
++            "rule_id": rule.rule_id,
++            "subject_id": subject_id,
++            "live_verdict": live_verdict,
++            "shadow_verdict": shadow_verdict,
++            "live_score": str(live_sc),
++            "shadow_score": str(shadow_sc),
++            "score_delta": str(delta),
++            "drift_flag": drift_flag,
++        })
++    session.flush()
++    return results

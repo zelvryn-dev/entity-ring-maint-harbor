@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "task_id": "entity_ring_maint_harbor",
+  "description": "Multi-wave anti-fraud maintenance DAG across V1 baseline & seed=481718 (M1), cycle-safe multi-hop ring scoring (M2), isolated shadow rollout & NY DST velocity (M3), and per-subject AES-256-GCM DEK erasure preserving edges & SHA-256 audit chain (M4).",
+  "milestones": [
+    {
+      "id": "m1",
+      "title": "Frozen V1 API, Schema, VirtualClock & Seed=481718",
+      "depends_on": [],
+      "checkpoint_dir": "checkpoints/m1",
+      "checkpoint_script": "verify.sh",
+      "invariants": [
+        "seed=481718 produces deterministic 180 rings, 810 subjects, 4,000 events",
+        "POST /v1/decide V1 parity holds while Waves 1-4 remain unimplemented stubs"
+      ]
+    },
+    {
+      "id": "m2",
+      "title": "Wave 1 Cycle-Safe Multi-Hop Entity-Ring Scoring",
+      "depends_on": [
+        "m1"
+      ],
+      "checkpoint_dir": "checkpoints/m2",
+      "checkpoint_script": "verify.sh",
+      "invariants": [
+        "Bounded traversal terminates cleanly on cyclic 3/4-node rings and enforces max_depth",
+        "Ring scores match deterministic member/dimension/hop/cycle formula"
+      ]
+    },
+    {
+      "id": "m3",
+      "title": "Wave 2 Shadow Rollout Isolation & Wave 3 NY DST Velocity",
+      "depends_on": [
+        "m1",
+        "m2"
+      ],
+      "checkpoint_dir": "checkpoints/m3",
+      "checkpoint_script": "verify.sh",
+      "invariants": [
+        "Shadow rules evaluate enabled candidates and record drift without mutating live_verdict",
+        "1h/24h velocity windows stay exact across 23h spring-forward and 25h fall-back folds"
+      ]
+    },
+    {
+      "id": "m4",
+      "title": "Wave 4 Per-Subject AES-256-GCM DEK Erasure & Audit Chain Integrity",
+      "depends_on": [
+        "m2",
+        "m3"
+      ],
+      "checkpoint_dir": "checkpoints/m4",
+      "checkpoint_script": "verify.sh",
+      "invariants": [
+        "Shredding per-subject DEK scrubs PII while preserving entity_edges and ring scores",
+        "SHA-256 audit_chain remains continuous with zero plaintext PII leakage"
+      ]
+    }
+  ]
+}

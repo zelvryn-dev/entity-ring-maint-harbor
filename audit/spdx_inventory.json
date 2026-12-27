@@ -1,0 +1,170 @@
+{
+  "components": [
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "alembic",
+      "raw_license": "MIT",
+      "source_file": "requirements.txt",
+      "spdx": "MIT",
+      "version": "1.14.0"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "cryptography",
+      "raw_license": "Apache-2.0",
+      "source_file": "requirements.txt",
+      "spdx": "Apache-2.0",
+      "version": "43.0.3"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "entity-ring-maint-harbor",
+      "raw_license": "MIT",
+      "source_file": "pyproject.toml",
+      "spdx": "MIT",
+      "version": "1.0.0"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "fastapi",
+      "raw_license": "MIT",
+      "source_file": "requirements.txt",
+      "spdx": "MIT",
+      "version": "0.115.6"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "httpx",
+      "raw_license": "BSD-3-Clause",
+      "source_file": "requirements.txt",
+      "spdx": "BSD-3-Clause",
+      "version": "0.28.1"
+    },
+    {
+      "category": "weak_copyleft",
+      "ecosystem": "python",
+      "name": "psycopg",
+      "raw_license": "LGPL-3.0-only",
+      "source_file": "requirements.txt",
+      "spdx": "LGPL-3.0-only",
+      "version": "3.2.3"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "pydantic",
+      "raw_license": "MIT",
+      "source_file": "requirements.txt",
+      "spdx": "MIT",
+      "version": "2.10.3"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "pytest",
+      "raw_license": "MIT",
+      "source_file": "requirements.txt",
+      "spdx": "MIT",
+      "version": "8.3.4"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "pyyaml",
+      "raw_license": "MIT",
+      "source_file": "requirements.txt",
+      "spdx": "MIT",
+      "version": "6.0.2"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "ruff",
+      "raw_license": "MIT",
+      "source_file": "requirements.txt",
+      "spdx": "MIT",
+      "version": "0.8.4"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "sqlalchemy",
+      "raw_license": "MIT",
+      "source_file": "requirements.txt",
+      "spdx": "MIT",
+      "version": "2.0.36"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "tzdata",
+      "raw_license": "Apache-2.0",
+      "source_file": "requirements.txt",
+      "spdx": "Apache-2.0",
+      "version": "2024.2"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "python",
+      "name": "uvicorn",
+      "raw_license": "BSD-3-Clause",
+      "source_file": "requirements.txt",
+      "spdx": "BSD-3-Clause",
+      "version": "0.32.1"
+    },
+    {
+      "category": "permissive",
+      "ecosystem": "repository",
+      "name": "LICENSE",
+      "raw_license": "MIT",
+      "source_file": "LICENSE",
+      "spdx": "MIT",
+      "version": "root"
+    }
+  ],
+  "license_violations": [],
+  "policy": {
+    "blocked_licenses": [
+      "GPL",
+      "AGPL",
+      "SSPL",
+      "unknown_copyleft",
+      "proprietary"
+    ],
+    "fail_on_weak_copyleft": false,
+    "strict_unknown": true
+  },
+  "schema_version": "1.0",
+  "secret_pii_findings": [],
+  "status": "PASS",
+  "summary": {
+    "blocked_license_count": 0,
+    "ecosystems": {
+      "python": 13,
+      "repository": 1
+    },
+    "secret_pii_finding_count": 0,
+    "suppressed_synthetic_pii_count": 0,
+    "total_components": 14,
+    "unknown_license_count": 0,
+    "weak_copyleft_count": 1
+  },
+  "suppressed_synthetic_pii": [],
+  "target": "/opt/clawhunt-build/orders/17138/entity_ring_maint_harbor",
+  "weak_copyleft_warnings": [
+    {
+      "category": "weak_copyleft",
+      "ecosystem": "python",
+      "name": "psycopg",
+      "raw_license": "LGPL-3.0-only",
+      "source_file": "requirements.txt",
+      "spdx": "LGPL-3.0-only",
+      "version": "3.2.3"
+    }
+  ]
+}

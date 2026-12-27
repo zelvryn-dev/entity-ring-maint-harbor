@@ -1,0 +1,17 @@
+schema_version: "1.0"
+task_id: entity_ring_maint_harbor
+title: "B4 Anti-Fraud Multi-Round Maintenance: Entity-Ring Scoring, Shadow Rollout, DST Velocity & DEK Erasure"
+series: B4
+domain: anti_fraud_risk_control
+subtype: multi_round_maintenance
+difficulty: expert
+seed: 481718
+license: MIT
+docker_compose: docker-compose.yml
+solve_service: solve
+grader_service: grader
+solver_entrypoint: solution/solve.sh
+verifier_entrypoint: audit/verify_all.sh
+lightweight_verifier: audit/lightweight_check.sh
+milestones_dag: milestones/DAG.json
+milestones_trace: milestones/trace.jsonl
